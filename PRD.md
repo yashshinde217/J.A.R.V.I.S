@@ -1,9 +1,85 @@
 # 🤖 J.A.R.V.I.S. — Product Requirements Document (PRD)
 ### *Just A Rather Very Intelligent System*
-> **Version:** v1.0  
+> **Version:** v2.0  
 > **Type:** Autonomous AI Agent Platform  
 > **Architecture:** Hybrid Cloud + Local Execution  
 > **Philosophy:** Modular • Autonomous • Zero-Cost • Terminal-First
+
+---
+
+# ✅ Current Progress — Phase 2: The Executor (Terminal Sovereignty)
+
+> **Status:** Complete  
+> **Date:** 2025  
+> **Phase Goal:** Give J.A.R.V.I.S. real hands — shell execution, file control, self-correction
+
+## What Was Built
+
+### 1. `executor.py` — Shell Bridge
+- Executes commands via **PowerShell** (default) or **CMD** using Python `subprocess`
+- Captures `stdout`, `stderr`, `returncode` and returns them as structured JSON
+- **Sandbox enforcement**: reads `JARVIS_SANDBOX` from `.env`; blocks any `cwd` outside the sandbox path
+- **60-second timeout** per command with clean error reporting
+- **Self-Correction Loop**: on command failure, sends the error + original goal to `brain.py`, receives a fixed command from the Brain, and retries — up to `MAX_SELF_CORRECT_ATTEMPTS` (default: 3)
+- All Brain-suggested fix commands are also passed through the destructive-pattern check
+
+### 2. `file_manager.py` — File System Operations
+- `list_directory(path)` — lists files and dirs with type, size, path
+- `read_file(path)` — reads UTF-8 text files (truncates at 50,000 chars, flags truncation)
+- `write_file(path, content, overwrite)` — writes files, auto-creates parent directories
+- `append_file(path, content)` — appends to existing or new file
+- `create_directory(path)` — `mkdir -p` equivalent
+- `delete_path(path)` — removes files or full directory trees
+- `move_path(src, dst)` — moves/renames files or directories
+- `file_info(path)` — returns metadata (size, type, extension)
+- All operations enforce sandbox boundary via `JARVIS_SANDBOX`
+
+### 3. Approval Gate (`executor.py → approval_gate()`)
+- Triggered automatically when any command matches a destructive pattern list
+- Patterns include: `rm`, `del`, `rmdir`, `rd /s`, `format`, `reg delete`, `taskkill /f`, `shutdown`, fork bomb pattern, and more
+- Blocks the server thread and prints a **terminal Y/N prompt** — execution is frozen until the operator responds
+- Any Brain-suggested self-correction command is also gated if destructive
+- `/files/delete` endpoint runs the gate independently before calling `delete_path()`
+
+### 4. `server.py` — Updated to Phase 2
+- `/execute` — now calls real `executor.py`; routes through approval gate and self-correction
+- `/files/list`, `/files/read`, `/files/write`, `/files/append`, `/files/mkdir`, `/files/move`, `/files/info`, `/files/delete` — full file system API
+- Phase bumped to `2 - Terminal Sovereignty` in `/` and `/health`
+
+## New `.env` Variables (Phase 2)
+```
+JARVIS_SANDBOX=C:\Users\YourName\JarvisWorkspace   # optional but recommended
+```
+
+## Tech Stack (Phase 2)
+| Component | Technology |
+|---|---|
+| Shell Bridge | Python `subprocess` + PowerShell |
+| File Manager | Python `pathlib` + `shutil` |
+| Self-Correction | `brain.py` failover router (Phase 1) |
+| Safety Gate | Blocking terminal Y/N prompt |
+| Sandbox | `JARVIS_SANDBOX` env var + path boundary check |
+
+---
+
+# ✅ Current Progress — Phase 1: The Nervous System
+
+> **Status:** Complete
+
+## What Was Built
+
+### 1. `server.py` — Local Agent (FastAPI)
+- Lightweight FastAPI server running on `http://127.0.0.1:8000`
+- Bearer token auth on all protected routes via `AGENT_SECRET_TOKEN`
+- All secrets loaded via `python-dotenv`
+
+### 2. `brain.py` — API Failover Router
+- Supports 4 free-tier LLM providers: **Groq**, **OpenRouter**, **DeepSeek**, **Cerebras**
+- Auto-rotates on `429`, `401`, `402`, `403`, `404`, and connection errors
+- Can be tested standalone: `python brain.py "your question"`
+
+### 3. `heartbeat.py` — Secure Connection Verifier
+- 4 automated checks: Agent connectivity, Auth guard, Danger firewall, Brain router
 
 ---
 
@@ -21,386 +97,92 @@ Unlike ordinary assistants that only generate text, J.A.R.V.I.S. has:
 - 🔌 Plug-and-play skill learning
 - 🛠️ Developer & SysAdmin capabilities
 
-It acts simultaneously as:
-
-- 👨‍🏫 Mentor
-- 👨‍💻 Developer
-- 🧰 System Administrator
-- 🤖 Intelligent AI Operator
-
 ---
 
 # 🧠 Core Philosophy
 
 ## 💸 Zero-Cost
-Every component of the ecosystem must remain on a **permanent free tier**.
-
-### Goal:
-> Build a powerful AI system without requiring paid APIs or enterprise infrastructure.
-
----
+Every component must remain on a **permanent free tier**.
 
 ## 🖥️ Terminal-First
-If a human can perform a task in a terminal or shell environment, then:
-
-> **J.A.R.V.I.S. should be capable of doing it autonomously.**
-
-Examples:
-- Creating projects
-- Installing dependencies
-- Running scripts
-- Managing Git repositories
-- Fixing terminal errors
-- Configuring environments
-
----
+> If a human can do it in a terminal, J.A.R.V.I.S. should do it autonomously.
 
 ## 🧩 Modular Learning
-Capabilities must never be hardcoded into the core system.
-
-Instead:
-- Every feature exists as a separate module
-- New skills are added dynamically
-- Skills are plug-and-play Python files
-
-Examples:
-- Vision
-- OCR
-- PDF scanning
-- Web scraping
-- Video editing
-- Automation tools
+Every feature is a separate module. New skills are plug-and-play `.py` files.
 
 ---
 
-# 🏗️ 2. System Architecture
-## *The Hybrid Nervous System*
+# 🏗️ 2. System Architecture — Distributed Brain
 
-To maximize intelligence while minimizing local hardware usage, J.A.R.V.I.S. uses a:
+## ☁️ A. Cloud Brain (Reasoning Layer)
+Smart Router cycling: Groq → OpenRouter → DeepSeek → Cerebras
 
-# ⚡ Distributed Brain Architecture
+## 💻 B. Local Agent (Execution Layer)
+FastAPI + PowerShell subprocess. Hands of J.A.R.V.I.S.
 
----
-
-# ☁️ A. The Cloud Brain (Reasoning Layer)
-
-The reasoning and decision-making process happens in the cloud through a:
-
-## 🧠 Smart Router System
-
-The router cycles between multiple free AI providers to ensure:
-
-- ✅ Zero downtime
-- ✅ Zero operational cost
-- ✅ High availability
-- ✅ Intelligent failover
-
-### Providers
-- Groq
-- OpenRouter
-- Together AI
-
-### Models
-- Llama 3.3 70B
-- Qwen 3.6
-*(using free preview endpoints)*
+## 🖼️ C. Desktop UI (Future)
+Tauri (Rust + React). Cyberpunk/glassmorphic. Approval gateway.
 
 ---
 
-# 💻 B. The Local Agent (Execution Layer)
-
-A lightweight Python-based sidecar runs locally on the user's machine.
-
-This component acts as the:
-
-> **Hands of J.A.R.V.I.S.**
-
-It receives instructions from the Cloud Brain and executes them securely using subprocesses.
-
----
-
-## ⚙️ Capabilities
-
-### File System Operations
-- Read files
-- Write files
-- Create directories
-- Move/delete files
-
-### Terminal Operations
-- Execute Bash commands
-- Execute PowerShell commands
-- Install dependencies
-- Manage packages
-- Run scripts
-
-### Development Operations
-- Initialize projects
-- Manage Git repositories
-- Push code to GitHub
-
----
-
-# 🖼️ C. The UI (Desktop Interface)
-
-J.A.R.V.I.S. includes a modern desktop wrapper designed for:
-
-- ⚡ High performance
-- 🧠 Low memory consumption
-- 🌌 Cyberpunk aesthetics
-- 🪟 Glassmorphic visuals
-
-The UI acts as:
-- Chat interface
-- Approval gateway
-- Monitoring dashboard
-- Skill management center
-
----
-
-# 🧰 3. The “Zero-Cost” Tech Stack
+# 🧰 3. The "Zero-Cost" Tech Stack
 
 | Component | Technology | Purpose |
 |---|---|---|
-| 🎛️ Orchestrator | LangChain / CrewAI | Handles agent loops and tool-calling |
-| 🧠 Brain Router | OpenRouter + Groq | Switches providers to bypass rate limits |
-| 🖥️ Desktop Shell | Tauri (Rust + React) | Ultra-light desktop application |
-| 🔗 Local Bridge | Python + FastAPI | Connects UI with terminal execution |
+| 🎛️ Orchestrator | LangChain / CrewAI | Agent loops and tool-calling |
+| 🧠 Brain Router | Groq + OpenRouter + DeepSeek + Cerebras | Free-tier failover |
+| 🖥️ Desktop Shell | Tauri (Rust + React) | Ultra-light desktop app |
+| 🔗 Local Bridge | Python + FastAPI | UI ↔ terminal bridge |
 | 🗄️ Database | Supabase (Free Tier) | Long-term memory + skill manifests |
-| 👁️ Vision/OCR | Tesseract / Baidu OCR | Reading images, PDFs, and scanned files |
+| 👁️ Vision/OCR | Tesseract / Baidu OCR | Images, PDFs, scanned files |
 
 ---
 
 # ⚙️ 4. Core Functional Requirements
 
-# 🔐 R1: Terminal & File Sovereignty
+## 🔐 R1: Terminal & File Sovereignty ✅ Phase 2
+Full system access, self-healing terminal, sandbox mode.
 
-J.A.R.V.I.S. must possess deep interaction capabilities with the host machine.
+## 🧩 R2: Modular Skill System
+Drop `.py` files into `/skills` — auto-registered, no core changes.
 
----
-
-## 📂 Full System Access
-
-Capabilities include:
-
-- Navigate directories
-- Create projects
-- Run `mkdir`
-- Execute `npm init`
-- Install dependencies
-- Push repositories to GitHub
-- Modify configuration files
-
----
-
-## 🛠️ Self-Healing Terminal
-
-One of the most critical features.
-
-If a command fails:
-
-### Example
-```bash
-command not found
-```
-
-J.A.R.V.I.S. should:
-1. Read the error
-2. Understand the issue
-3. Search for a fix
-4. Install missing dependencies
-5. Retry automatically
-
-### Goal
-> Autonomous troubleshooting without user intervention.
-
----
-
-# 🧩 R2: The Modular “Skill” System
-
-The intelligence of J.A.R.V.I.S. grows through independent skill modules.
-
----
-
-## 📦 Skill Injection
-
-Skills are stored inside:
-
-```plaintext
-/skills
-```
-
-Adding a file like:
-
-```plaintext
-scanning.py
-```
-
-instantly grants new functionality such as:
-- Document scanning
-- OCR
-- Image parsing
-
-without modifying the core engine.
-
----
-
-## 🧠 Skill Learning
-
-Users can teach J.A.R.V.I.S. new tools dynamically.
-
-### Example Prompt
-```plaintext
-"Jarvis, learn how to use the FFmpeg library."
-```
-
-J.A.R.V.I.S. should:
-1. Research FFmpeg usage
-2. Generate its own Python module
-3. Save the module into the skill system
-4. Register the capability automatically
-
----
-
-# 👨‍🏫 R3: Mentor Mode
-
-J.A.R.V.I.S. is not only an executor.
-
-It is also an educational mentor.
-
----
-
-## 🧒 Explain Like I’m 5 (ELI5)
-
-The system can simplify advanced concepts using:
-- Analogies
-- Visual metaphors
-- Step-by-step reasoning
-- Beginner-friendly explanations
-
----
-
-## 👨‍💻 Intelligent Code Reviewer
-
-Beyond generating code, J.A.R.V.I.S. can:
-- Review existing code
-- Detect vulnerabilities
-- Suggest optimizations
-- Improve performance
-- Recommend architectural improvements
+## 👨‍🏫 R3: Mentor Mode
+ELI5 explanations, code review, vulnerability detection.
 
 ---
 
 # 🛡️ 5. Security & Safety
-## *The Iron Guard*
 
-Granting terminal-level autonomy to an AI system introduces serious risks.
-
-J.A.R.V.I.S. includes strict protection layers.
-
----
-
-# 👤 Human-in-the-Loop Protection
-
-Dangerous commands require manual approval.
-
-Examples:
-- `rm -rf`
-- `sudo`
-- System-level deletion
-- Destructive operations
-
-Before execution:
-> A physical “Approve” action must occur in the UI.
-
----
-
-# 📦 Sandbox Mode
-
-Users can restrict J.A.R.V.I.S. to a specific workspace.
-
-### Example
-```plaintext
-C:/Users/JarvisWorkspace
-```
-
-This prevents unauthorized access outside designated folders.
+- Human-in-the-Loop: Y/N approval gate for destructive commands
+- Sandbox Mode: `JARVIS_SANDBOX` restricts file/shell access to one directory
+- Bearer token auth on all API routes
 
 ---
 
 # 🚀 6. Future Scope & Roadmap
 
-# 🔭 v1.1 — Vision Integration
+## v1.1 — Vision Integration
+Screen reading, diagram analysis, OCR on scanned documents.
 
-J.A.R.V.I.S. gains the ability to:
-- View screens
-- Analyze diagrams
-- Read scanned documents
-- Explain visual content
+## v1.2 — Voice Synthesis
+Offline TTS via Piper / Bark.
 
----
-
-# 🎙️ v1.2 — Voice Synthesis
-
-Fully offline voice communication using:
-- Piper
-- Bark
-
-Capabilities:
-- Realistic speech
-- Offline responses
-- Interactive conversations
+## v2.0 — Self-Hosting Mode
+One-click switch from Cloud Brain to fully local Ollama LLMs.
 
 ---
 
-# 🖥️ v2.0 — Self-Hosting Mode
+# 🔮 Future Working — Long-Term Goals
 
-When users obtain powerful GPUs:
+> These goals remain fixed until explicitly changed.
 
-J.A.R.V.I.S. can switch from:
-```plaintext
-Cloud Brain
-```
-
-to:
-```plaintext
-100% Local Brain
-```
-
-using systems like:
-- Ollama
-- Local LLMs
-
-### Goal
-> One-click transition from cloud AI to fully self-hosted intelligence.
+| Goal | Description |
+|---|---|
+| 🧩 Modular Skill Injection | Skills are standalone `.py` files dropped into `/skills`. No core changes needed. New capabilities register automatically. |
+| 🪟 Tauri Desktop UI | A Rust + React desktop shell with cyberpunk/glassmorphic aesthetics. Acts as chat interface, approval gateway, and skill manager. |
+| 👨‍🏫 Mentor / Teacher Persona | ELI5 explanations, code review, vulnerability detection, and architectural guidance built into the core persona. |
+| 🔧 Self-Healing Terminal | On command failure, J.A.R.V.I.S. reads the error, searches for a fix, installs missing dependencies, and retries — without user intervention. |
 
 ---
 
-# 🧬 Final Vision
-
-J.A.R.V.I.S. is designed to evolve from:
-
-> “An AI assistant”
-
-into:
-
-# ⚡ A Fully Autonomous Digital Operator
-
-capable of:
-- Learning
-- Executing
-- Teaching
-- Repairing
-- Adapting
-- Expanding itself over time
-
-while remaining:
-- Free
-- Modular
-- Secure
-- Cross-platform
-- Developer-centric
-
----
-
-# 🏁 End of PRD — J.A.R.V.I.S. v1.0
+# 🏁 End of PRD — J.A.R.V.I.S. v2.0
