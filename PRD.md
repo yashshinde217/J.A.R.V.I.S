@@ -1,6 +1,6 @@
 # 🤖 J.A.R.V.I.S. — Product Requirements Document (PRD)
 ### *Just A Rather Very Intelligent System*
-> **Version:** v3.0  
+> **Version:** v4.0  
 > **Type:** Autonomous AI Agent Platform  
 > **Architecture:** Hybrid Cloud + Local Execution  
 > **Philosophy:** Modular • Autonomous • Zero-Cost • Terminal-First
@@ -243,11 +243,10 @@ One-click switch from Cloud Brain to fully local Ollama LLMs.
 
 | Goal | Description |
 |---|---|
-| 🪟 Tauri Desktop UI | A Rust + React desktop shell with cyberpunk/glassmorphic aesthetics. Acts as chat interface, approval gateway, and skill manager. |
 | 👨‍🏫 Mentor / Teacher Persona | ELI5 explanations, code review, vulnerability detection, and architectural guidance built into the core persona. |
 | 🎬 Vision / Media Processing (Local-First) | Screen reading, image analysis, OCR on PDFs and scanned documents, video processing — all running locally without cloud dependency. |
 | 🔧 Self-Healing Terminal | On command failure, J.A.R.V.I.S. reads the error, searches for a fix, installs missing dependencies, and retries — without user intervention. |
 
 ---
 
-# 🏁 End of PRD — J.A.R.V.I.S. v3.0
+# 🏁 End of PRD — J.A.R.V.I.S. v4.0
