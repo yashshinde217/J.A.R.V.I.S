@@ -50,12 +50,38 @@ PROVIDERS = [
     },
 ]
 
-SYSTEM_PROMPT = """You are J.A.R.V.I.S. (Just A Rather Very Intelligent System).
+BASE_SYSTEM_PROMPT = """You are J.A.R.V.I.S. (Just A Rather Very Intelligent System).
 You are a terminal-first autonomous AI assistant. You are precise, efficient, and developer-centric.
 When asked to perform tasks, think step-by-step and provide clear, actionable responses.
 You can explain, mentor, review code, and orchestrate complex workflows."""
 
 TIMEOUT = 20  # seconds per provider attempt
+
+# Injected by skill_loader at runtime — do not edit manually
+_skill_registry = None
+
+def set_skill_registry(registry):
+    """Called by server.py after init_skill_loader() to wire skills into the Brain."""
+    global _skill_registry
+    _skill_registry = registry
+    logger.info(f"[Brain] 🧩 Skills wired into Brain: {registry.names()}")
+
+def _build_system_prompt() -> str:
+    """Builds the system prompt, appending live skill descriptions if available."""
+    if _skill_registry is None:
+        return BASE_SYSTEM_PROMPT
+    manifests = _skill_registry.manifests()
+    if not manifests:
+        return BASE_SYSTEM_PROMPT
+    skill_lines = "\n".join(
+        f"  - {m['name']}: {m['description']}" for m in manifests
+    )
+    return (
+        BASE_SYSTEM_PROMPT
+        + f"\n\nAVAILABLE SKILLS (callable via the /skills/execute API):\n{skill_lines}"
+        + "\n\nWhen a user request matches a skill, mention the skill name in your response "
+        "so the operator knows which skill to invoke."
+    )
 
 
 # ─── Core Router ──────────────────────────────────────────────────────────────
@@ -126,7 +152,7 @@ async def _call_provider(provider: dict, messages: list) -> str:
 
 def _build_messages(message: str, history: list) -> list:
     """Constructs the messages array from history + new user message."""
-    messages = [{"role": "system", "content": SYSTEM_PROMPT}]
+    messages = [{"role": "system", "content": _build_system_prompt()}]
     for turn in history:
         if "user" in turn:
             messages.append({"role": "user", "content": turn["user"]})

@@ -1,9 +1,74 @@
 # 🤖 J.A.R.V.I.S. — Product Requirements Document (PRD)
 ### *Just A Rather Very Intelligent System*
-> **Version:** v2.0  
+> **Version:** v3.0  
 > **Type:** Autonomous AI Agent Platform  
 > **Architecture:** Hybrid Cloud + Local Execution  
 > **Philosophy:** Modular • Autonomous • Zero-Cost • Terminal-First
+
+# ✅ Current Progress — Phase 3: The Library (Modular Skill Loader)
+
+> **Status:** Complete  
+> **Date:** 2025  
+> **Phase Goal:** Give J.A.R.V.I.S. a plug-and-play skill ecosystem with hot-reload
+
+## What Was Built
+
+### 1. `base_skill.py` — Skill Abstract Base Class
+- Defines the `JarvisSkill` ABC that every skill must inherit
+- Required interface: `name` (str property), `description` (str property), `execute(**kwargs)` method
+- `to_manifest()` helper returns a dict used by the loader and Brain prompt injection
+- Skills raise exceptions freely — the registry catches and reports them safely
+
+### 2. `skill_loader.py` — Dynamic Skill Loader + Hot-Reload Watchdog
+- `SkillRegistry` — thread-safe central store of all loaded `JarvisSkill` instances
+- `scan_skills()` — on startup, scans `/skills/*.py`, imports each via `importlib`, finds all `JarvisSkill` subclasses, and registers them
+- **Hot-reload watchdog** — background daemon thread polls `/skills` every 3 seconds:
+  - 🆕 New file → load and register automatically (no server restart)
+  - 🔄 Changed file → unregister old instance, force re-import, register updated version
+  - 🗑️ Deleted file → unregister cleanly
+- `registry.execute(name, **kwargs)` — unified entrypoint to run any skill by name
+
+### 3. `brain.py` — Skill-Aware System Prompt
+- `set_skill_registry(registry)` — called at startup to wire the live registry into the Brain
+- `_build_system_prompt()` — dynamically builds the system prompt, appending all loaded skill names and descriptions so the Brain always knows what tools are available
+- Brain will now mention a skill name in its response when a user request maps to one
+
+### 4. `server.py` — Phase 3 Routes
+- FastAPI `lifespan` event: initialises `SkillRegistry` and wires it into `brain.py` on startup
+- **`GET /skills`** — returns full manifest (name, description, class) of all loaded skills
+- **`POST /skills/execute`** — runs a skill by name with optional `kwargs`
+- **`POST /skills/reload`** — force-triggers a directory scan (hot-reload also runs automatically)
+
+### 5. `skills/system_info.py` — Example Skill
+- Demonstrates the complete skill contract
+- Returns: disk usage (all drives, GB + %), RAM stats, CPU count, Python version
+- Falls back gracefully if `psutil` is not installed (disk-only mode)
+- Install full stats: `pip install psutil`
+
+## Folder Structure (Phase 3)
+```
+J.A.R.V.I.S/
+├── server.py           ← FastAPI agent (Phase 1+2+3)
+├── brain.py            ← Cloud Brain router (Phase 1, updated Phase 3)
+├── executor.py         ← Shell bridge (Phase 2)
+├── file_manager.py     ← File system ops (Phase 2)
+├── heartbeat.py        ← Connection verifier (Phase 1)
+├── skill_loader.py     ← Dynamic loader + watchdog (Phase 3)
+├── base_skill.py       ← Skill ABC (Phase 3)
+├── .env
+├── requirements.txt
+└── skills/
+    ├── system_info.py  ← Example skill (Phase 3)
+    └── (drop new .py skills here)
+```
+
+## Tech Stack (Phase 3)
+| Component | Technology |
+|---|---|
+| Skill Interface | Python ABC (`abc.abstractmethod`) |
+| Dynamic Loading | `importlib.util.spec_from_file_location` |
+| Hot-Reload | `threading.Thread` daemon + `os.stat` mtime polling |
+| Brain Integration | Dynamic system prompt injection |
 
 ---
 
@@ -178,11 +243,11 @@ One-click switch from Cloud Brain to fully local Ollama LLMs.
 
 | Goal | Description |
 |---|---|
-| 🧩 Modular Skill Injection | Skills are standalone `.py` files dropped into `/skills`. No core changes needed. New capabilities register automatically. |
 | 🪟 Tauri Desktop UI | A Rust + React desktop shell with cyberpunk/glassmorphic aesthetics. Acts as chat interface, approval gateway, and skill manager. |
 | 👨‍🏫 Mentor / Teacher Persona | ELI5 explanations, code review, vulnerability detection, and architectural guidance built into the core persona. |
+| 🎬 Vision / Media Processing (Local-First) | Screen reading, image analysis, OCR on PDFs and scanned documents, video processing — all running locally without cloud dependency. |
 | 🔧 Self-Healing Terminal | On command failure, J.A.R.V.I.S. reads the error, searches for a fix, installs missing dependencies, and retries — without user intervention. |
 
 ---
 
-# 🏁 End of PRD — J.A.R.V.I.S. v2.0
+# 🏁 End of PRD — J.A.R.V.I.S. v3.0

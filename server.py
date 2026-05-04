@@ -1,7 +1,7 @@
 """
 J.A.R.V.I.S. Local Agent - server.py
-Phase 2: Terminal Sovereignty
-Full execution engine: Shell Bridge + File Manager + Approval Gate + Self-Correction.
+Phase 3: The Library — Modular Skill Loader
+Full execution engine + dynamic skill registry with hot-reload.
 """
 
 import os
@@ -23,8 +23,24 @@ logging.basicConfig(
 )
 logger = logging.getLogger("JARVIS.Agent")
 
-app = FastAPI(title="J.A.R.V.I.S. Local Agent", version="2.0.0")
 AGENT_TOKEN = os.getenv("AGENT_SECRET_TOKEN", "jarvis-dev-token")
+
+# ─── Skill Registry (initialised at startup) ──────────────────────────────────
+from skill_loader import init_skill_loader, SkillRegistry
+from contextlib import asynccontextmanager
+
+skill_registry: SkillRegistry = None
+
+@asynccontextmanager
+async def lifespan(app):
+    global skill_registry
+    from brain import set_skill_registry
+    skill_registry = init_skill_loader()
+    set_skill_registry(skill_registry)
+    logger.info(f"[Server] 🧩 Skill registry live: {skill_registry.names()}")
+    yield
+
+app = FastAPI(title="J.A.R.V.I.S. Local Agent", version="3.0.0", lifespan=lifespan)
 
 
 # ─── Models ───────────────────────────────────────────────────────────────────
@@ -78,7 +94,7 @@ def root():
     return {
         "agent": "J.A.R.V.I.S. Local Agent",
         "status": "online",
-        "phase": "2 - Terminal Sovereignty",
+        "phase": "3 - The Library (Skill Loader)",
         "timestamp": datetime.utcnow().isoformat()
     }
 
@@ -87,7 +103,7 @@ def health():
     return {
         "status": "alive",
         "agent_id": os.getenv("AGENT_ID", "jarvis-local-001"),
-        "phase": "2",
+        "phase": "3",
         "sandbox": os.getenv("JARVIS_SANDBOX", "none"),
         "timestamp": datetime.utcnow().isoformat()
     }
@@ -211,18 +227,53 @@ async def chat(payload: ChatPayload, authorization: Optional[str] = Header(None)
 
 # ─── Skills ───────────────────────────────────────────────────────────────────
 
+class SkillExecutePayload(BaseModel):
+    skill_name: str
+    kwargs: Optional[dict] = {}
+
+
 @app.get("/skills")
 def list_skills(authorization: Optional[str] = Header(None)):
+    """Lists all loaded skills with their descriptions."""
     verify_token(authorization)
-    skills_dir = os.path.join(os.path.dirname(__file__), "skills")
-    if not os.path.exists(skills_dir):
-        return {"skills": [], "note": "No skills directory found"}
-    skills = [f for f in os.listdir(skills_dir) if f.endswith(".py")]
-    return {"skills": skills, "count": len(skills)}
+    if skill_registry is None:
+        return {"skills": [], "note": "Skill registry not initialised yet"}
+    return {
+        "skills": skill_registry.manifests(),
+        "count": len(skill_registry.names()),
+        "names": skill_registry.names()
+    }
+
+
+@app.post("/skills/execute")
+def execute_skill(payload: SkillExecutePayload, authorization: Optional[str] = Header(None)):
+    """Executes a loaded skill by name with optional kwargs."""
+    verify_token(authorization)
+    if skill_registry is None:
+        raise HTTPException(status_code=503, detail="Skill registry not ready")
+    try:
+        result = skill_registry.execute(payload.skill_name, **payload.kwargs)
+        return {"success": True, "skill": payload.skill_name, "result": result}
+    except KeyError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+    except Exception as e:
+        logger.error(f"[Skill] Error executing '{payload.skill_name}': {e}")
+        return {"success": False, "skill": payload.skill_name, "error": str(e)}
+
+
+@app.post("/skills/reload")
+def reload_skills(authorization: Optional[str] = Header(None)):
+    """Force-scans /skills directory immediately (hot-reload also runs automatically)."""
+    verify_token(authorization)
+    if skill_registry is None:
+        raise HTTPException(status_code=503, detail="Skill registry not ready")
+    from skill_loader import scan_skills
+    scan_skills(skill_registry)
+    return {"skills": skill_registry.names(), "count": len(skill_registry.names())}
 
 
 if __name__ == "__main__":
     import uvicorn
     port = int(os.getenv("AGENT_PORT", 8000))
-    logger.info(f"🚀 J.A.R.V.I.S. Phase 2 — Terminal Sovereignty — port {port}")
+    logger.info(f"🚀 J.A.R.V.I.S. Phase 3 — The Library — port {port}")
     uvicorn.run("server:app", host="127.0.0.1", port=port, reload=True)
